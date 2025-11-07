@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IDAM Admin Dashboard</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      padding: 20px;
+      background: #f4f7fb;
+      color: #333;
+    }
+
+    h2 {
+      text-align: center;
+      color: #2c3e50;
+    }
+
+    h3 {
+      margin-top: 30px;
+      color: #34495e;
+      border-left: 5px solid #3498db;
+      padding-left: 10px;
+    }
+
+    input {
+      margin: 8px 5px;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      outline: none;
+      transition: 0.3s;
+    }
+    input:focus {
+      border-color: #3498db;
+      box-shadow: 0 0 5px rgba(52,152,219,0.5);
+    }
+
+    button {
+      margin: 8px 5px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #3498db;
+      color: white;
+      font-weight: bold;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #2980b9;
+    }
+
+    table {
+      border-collapse: collapse;
+      margin-top: 15px;
+      width: 100%;
+      background: white;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th {
+      background: #3498db;
+      color: white;
+      padding: 12px;
+      text-align: left;
+    }
+
+    td {
+      border-bottom: 1px solid #ddd;
+      padding: 10px;
+    }
+
+    tr:hover td {
+      background: #f1f9ff;
+    }
+
+    .message {
+      margin-top: 10px;
+      color: green;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h2>IDAM Admin Dashboard</h2>
+
+  <h3>Add User</h3>
+  <input type="text" id="username" placeholder="Username">
+  <input type="text" id="role" placeholder="Role">
+  <button onclick="addUser()">Add User</button>
+
+  <h3>Remove User</h3>
+  <input type="number" id="removeId" placeholder="User ID">
+  <button onclick="removeUser()">Remove User</button>
+
+  <h3>Assign Role</h3>
+  <input type="number" id="roleId" placeholder="User ID">
+  <input type="text" id="newRole" placeholder="New Role">
+  <button onclick="assignRole()">Assign Role</button>
+
+  <div class="message" id="message"></div>
+
+  <h3>Users</h3>
+  <table id="usersTable">
+    <thead>
+      <tr><th>ID</th><th>Username</th><th>Role</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <h3>Audit Logs</h3>
+  <table id="auditTable">
+    <thead>
+      <tr><th>User</th><th>Action</th><th>Details</th><th>Timestamp</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const API_BASE = ""; // same origin (http://localhost:8081)
+
+    async function fetchUsers() {
+      try {
+        const res = await fetch(`${API_BASE}/api/users`);
+        const users = await res.json();
+        const tbody = document.querySelector('#usersTable tbody');
+        tbody.innerHTML = "";
+        users.forEach(u => {
+          const row = `<tr><td>${u.id}</td><td>${u.username}</td><td>${u.role}</td></tr>`;
+          tbody.insertAdjacentHTML("beforeend", row);
+        });
+      } catch (err) {
+        console.error("Error fetching users:", err);
+      }
+    }
+
+    async function fetchAudit() {
+      try {
+        const res = await fetch(`${API_BASE}/api/audit-logs`);
+        const logs = await res.json();
+        const tbody = document.querySelector('#auditTable tbody');
+        tbody.innerHTML = "";
+        logs.forEach(l => {
+          const row = `<tr><td>${l.user}</td><td>${l.action}</td><td>${l.details}</td><td>${l.timestamp}</td></tr>`;
+          tbody.insertAdjacentHTML("beforeend", row);
+        });
+      } catch (err) {
+        console.error("Error fetching audit logs:", err);
+      }
+    }
+
+    async function addUser() {
+      const username = document.getElementById('username').value.trim();
+      const role = document.getElementById('role').value.trim();
+      if (!username || !role) {
+        showMessage("Please enter both username and role", "red");
+        return;
+      }
+      await fetch(`${API_BASE}/api/users/add`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ username, role })
+      });
+      showMessage(`User "${username}" added successfully!`);
+      document.getElementById('username').value = "";
+      document.getElementById('role').value = "";
+      fetchUsers(); 
+      fetchAudit();
+    }
+
+    async function removeUser() {
+      const id = document.getElementById('removeId').value.trim();
+      if (!id) {
+        showMessage("Enter a user ID to remove", "red");
+        return;
+      }
+      await fetch(`${API_BASE}/api/users/remove?id=${id}`, { method: 'DELETE' });
+      showMessage(`User with ID ${id} removed.`);
+      document.getElementById('removeId').value = "";
+      fetchUsers(); 
+      fetchAudit();
+    }
+
+    async function assignRole() {
+      const id = document.getElementById('roleId').value.trim();
+      const role = document.getElementById('newRole').value.trim();
+      if (!id || !role) {
+        showMessage("Enter user ID and role", "red");
+        return;
+      }
+      await fetch(`${API_BASE}/api/users/assign-role?id=${id}`, {
+        method: 'PUT',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ role })
+      });
+      showMessage(`Role updated for user ID ${id}.`);
+      document.getElementById('roleId').value = "";
+      document.getElementById('newRole').value = "";
+      fetchUsers(); 
+      fetchAudit();
+    }
+
+    function showMessage(text, color = "green") {
+      const msg = document.getElementById('message');
+      msg.textContent = text;
+      msg.style.color = color;
+      setTimeout(() => msg.textContent = "", 2500);
+    }
+
+    fetchUsers();
+    fetchAudit();
+  </script>
+</body>
+</html>
